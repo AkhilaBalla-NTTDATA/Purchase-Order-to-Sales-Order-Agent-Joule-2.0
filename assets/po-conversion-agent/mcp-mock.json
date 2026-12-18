@@ -1,0 +1,887 @@
+{
+  "_comment": "Mock MCP configuration for Preview with Mock Data. Five servers, 14 tools. Tools that depend on input use mock_responses (ordered conditions) + input_schema so the LangChain args_schema passes kwargs through. Tools that have no meaningful input variation use a plain mock_response.",
+  "mock_servers": [
+    {
+      "server_name": "file-upload-mcp-server",
+      "description": "Wraps file-upload-srv via file-upload-oauth BTP destination",
+      "destination": "file-upload-oauth",
+      "tools": [
+        {
+          "tool_name": "listUploadedDocuments",
+          "description": "Returns list of uploaded PO filenames",
+          "mock_response": {
+            "documents": [
+              {"filename": "PO-ACME-2024-001.pdf", "uploadedAt": "2024-12-15T09:00:00Z", "status": "ready"},
+              {"filename": "PO-GLOBEX-2024-089.pdf", "uploadedAt": "2024-12-15T10:30:00Z", "status": "ready"},
+              {"filename": "PO-INITECH-2024-034.png", "uploadedAt": "2024-12-15T11:00:00Z", "status": "ready"}
+            ],
+            "total": 3
+          }
+        },
+        {
+          "tool_name": "getDocumentByName",
+          "description": "Returns documentRef for a given filename. Pass filename exactly as returned by listUploadedDocuments.",
+          "input_schema": {
+            "properties": {
+              "filename": {"type": "string", "description": "Exact filename from listUploadedDocuments"}
+            },
+            "required": ["filename"]
+          },
+          "mock_responses": [
+            {
+              "when": {"filename": "PO-ACME-2024-001.pdf"},
+              "response": {
+                "documentRef": "doc-ref-acme-2024-001-abc123",
+                "filename": "PO-ACME-2024-001.pdf",
+                "status": "ready",
+                "mimeType": "application/pdf"
+              }
+            },
+            {
+              "when": {"filename": "PO-GLOBEX-2024-089.pdf"},
+              "response": {
+                "documentRef": "doc-ref-globex-2024-089-def456",
+                "filename": "PO-GLOBEX-2024-089.pdf",
+                "status": "ready",
+                "mimeType": "application/pdf"
+              }
+            },
+            {
+              "when": {"filename": "PO-INITECH-2024-034.png"},
+              "response": {
+                "documentRef": "doc-ref-initech-2024-034-ghi789",
+                "filename": "PO-INITECH-2024-034.png",
+                "status": "ready",
+                "mimeType": "image/png"
+              }
+            }
+          ],
+          "mock_response": {
+            "documentRef": "doc-ref-acme-2024-001-abc123",
+            "filename": "PO-ACME-2024-001.pdf",
+            "status": "ready",
+            "mimeType": "application/pdf"
+          }
+        },
+        {
+          "tool_name": "initiateSalesOrderProcess",
+          "description": "Registers documentRef for SO processing. Call immediately after getDocumentByName.",
+          "input_schema": {
+            "properties": {
+              "documentRef": {"type": "string", "description": "Document reference from getDocumentByName"}
+            },
+            "required": ["documentRef"]
+          },
+          "mock_responses": [
+            {
+              "when": {"documentRef": "doc-ref-acme-2024-001-abc123"},
+              "response": {
+                "success": true,
+                "documentRef": "doc-ref-acme-2024-001-abc123",
+                "processId": "proc-2024-001-xyz",
+                "message": "Sales Order conversion process initiated successfully."
+              }
+            },
+            {
+              "when": {"documentRef": "doc-ref-globex-2024-089-def456"},
+              "response": {
+                "success": true,
+                "documentRef": "doc-ref-globex-2024-089-def456",
+                "processId": "proc-2024-089-uvw",
+                "message": "Sales Order conversion process initiated successfully."
+              }
+            },
+            {
+              "when": {"documentRef": "doc-ref-initech-2024-034-ghi789"},
+              "response": {
+                "success": true,
+                "documentRef": "doc-ref-initech-2024-034-ghi789",
+                "processId": "proc-2024-034-rst",
+                "message": "Sales Order conversion process initiated successfully."
+              }
+            }
+          ],
+          "mock_response": {
+            "success": true,
+            "documentRef": "doc-ref-acme-2024-001-abc123",
+            "processId": "proc-2024-001-xyz",
+            "message": "Sales Order conversion process initiated successfully."
+          }
+        }
+      ]
+    },
+    {
+      "server_name": "document-ai-mcp-server",
+      "description": "Wraps document-ai-wrapper via CAP_PO_EXTRACTION_WRAPPER BTP destination",
+      "destination": "CAP_PO_EXTRACTION_WRAPPER",
+      "tools": [
+        {
+          "tool_name": "extractPurchaseOrder",
+          "description": "Calls SAP Document AI, returns structured PO header + lines. Pass documentRef from initiateSalesOrderProcess.",
+          "input_schema": {
+            "properties": {
+              "documentRef": {"type": "string", "description": "Document reference from initiateSalesOrderProcess"}
+            },
+            "required": ["documentRef"]
+          },
+          "mock_responses": [
+            {
+              "when": {"documentRef": "doc-ref-acme-2024-001-abc123"},
+              "response": {
+                "header": {
+                  "poNumber": "PO-ACME-2024-001",
+                  "customerName": "Acme Corporation",
+                  "poDate": "2024-12-10",
+                  "deliveryDate": "2025-01-15",
+                  "currency": "USD",
+                  "paymentTerms": "Net 30"
+                },
+                "lines": [
+                  {
+                    "lineNumber": "10",
+                    "description": "Industrial Cleaning Solvent 5L",
+                    "customerMaterialNumber": "ACM-CLN-5L",
+                    "quantity": 50,
+                    "uom": "EA",
+                    "unitPrice": 24.99,
+                    "amount": 1249.50,
+                    "lineDeliveryDate": "2025-01-15"
+                  },
+                  {
+                    "lineNumber": "20",
+                    "description": "Heavy Duty Floor Polish 10L",
+                    "customerMaterialNumber": "ACM-FLP-10L",
+                    "quantity": 30,
+                    "uom": "EA",
+                    "unitPrice": 42.00,
+                    "amount": 1260.00,
+                    "lineDeliveryDate": "2025-01-15"
+                  }
+                ],
+                "extractionConfidence": 0.97,
+                "documentRef": "doc-ref-acme-2024-001-abc123"
+              }
+            },
+            {
+              "when": {"documentRef": "doc-ref-globex-2024-089-def456"},
+              "response": {
+                "header": {
+                  "poNumber": "PO-GLOBEX-2024-089",
+                  "customerName": "Globex Corporation",
+                  "poDate": "2024-12-12",
+                  "deliveryDate": "2025-01-20",
+                  "currency": "EUR",
+                  "paymentTerms": "Net 60"
+                },
+                "lines": [
+                  {
+                    "lineNumber": "10",
+                    "description": "Heavy Duty Floor Polish 10L",
+                    "customerMaterialNumber": "GLB-FLP-10L",
+                    "quantity": 20,
+                    "uom": "EA",
+                    "unitPrice": 45.00,
+                    "amount": 900.00,
+                    "lineDeliveryDate": "2025-01-20"
+                  },
+                  {
+                    "lineNumber": "20",
+                    "description": "Industrial Cleaning Solvent 5L",
+                    "customerMaterialNumber": "GLB-CLN-5L",
+                    "quantity": 40,
+                    "uom": "EA",
+                    "unitPrice": 26.00,
+                    "amount": 1040.00,
+                    "lineDeliveryDate": "2025-01-20"
+                  }
+                ],
+                "extractionConfidence": 0.95,
+                "documentRef": "doc-ref-globex-2024-089-def456"
+              }
+            },
+            {
+              "when": {"documentRef": "doc-ref-initech-2024-034-ghi789"},
+              "response": {
+                "header": {
+                  "poNumber": "PO-INITECH-2024-034",
+                  "customerName": "Initech Solutions",
+                  "poDate": "2024-12-14",
+                  "deliveryDate": "2025-02-01",
+                  "currency": "USD",
+                  "paymentTerms": "Net 45"
+                },
+                "lines": [
+                  {
+                    "lineNumber": "10",
+                    "description": "Office Cleaning Spray 500ml",
+                    "customerMaterialNumber": "ITC-OCS-500",
+                    "quantity": 100,
+                    "uom": "EA",
+                    "unitPrice": 8.50,
+                    "amount": 850.00,
+                    "lineDeliveryDate": "2025-02-01"
+                  }
+                ],
+                "extractionConfidence": 0.91,
+                "documentRef": "doc-ref-initech-2024-034-ghi789"
+              }
+            }
+          ],
+          "mock_response": {
+            "header": {
+              "poNumber": "PO-ACME-2024-001",
+              "customerName": "Acme Corporation",
+              "poDate": "2024-12-10",
+              "deliveryDate": "2025-01-15",
+              "currency": "USD",
+              "paymentTerms": "Net 30"
+            },
+            "lines": [
+              {
+                "lineNumber": "10",
+                "description": "Industrial Cleaning Solvent 5L",
+                "customerMaterialNumber": "ACM-CLN-5L",
+                "quantity": 50,
+                "uom": "EA",
+                "unitPrice": 24.99,
+                "amount": 1249.50,
+                "lineDeliveryDate": "2025-01-15"
+              },
+              {
+                "lineNumber": "20",
+                "description": "Heavy Duty Floor Polish 10L",
+                "customerMaterialNumber": "ACM-FLP-10L",
+                "quantity": 30,
+                "uom": "EA",
+                "unitPrice": 42.00,
+                "amount": 1260.00,
+                "lineDeliveryDate": "2025-01-15"
+              }
+            ],
+            "extractionConfidence": 0.97,
+            "documentRef": "doc-ref-acme-2024-001-abc123"
+          }
+        }
+      ]
+    },
+    {
+      "server_name": "cpg-search-mcp-server",
+      "description": "Wraps CPG Search API for vector-based customer similarity search",
+      "destination": "CPG_SEARCH_DEST",
+      "tools": [
+        {
+          "tool_name": "searchCustomers",
+          "description": "Vector similarity search for customer candidates by customer name",
+          "input_schema": {
+            "properties": {
+              "query": {"type": "string", "description": "Customer name or search query"}
+            },
+            "required": ["query"]
+          },
+          "mock_responses": [
+            {
+              "when": {"query": "Globex Corporation"},
+              "response": {
+                "candidates": [
+                  {
+                    "customerId": "10002001",
+                    "customerName": "Globex Corporation",
+                    "address": "742 Evergreen Terrace, Springfield, IL 62701",
+                    "similarityScore": 0.98,
+                    "rank": 1
+                  },
+                  {
+                    "customerId": "10002002",
+                    "customerName": "Globex Corp Ltd",
+                    "address": "100 Industrial Way, Chicago, IL 60601",
+                    "similarityScore": 0.81,
+                    "rank": 2
+                  }
+                ],
+                "total": 2,
+                "query": "Globex Corporation"
+              }
+            },
+            {
+              "when": {"query": "Initech Solutions"},
+              "response": {
+                "candidates": [
+                  {
+                    "customerId": "10003001",
+                    "customerName": "Initech Solutions Inc",
+                    "address": "1 Corporate Plaza, Austin, TX 78701",
+                    "similarityScore": 0.94,
+                    "rank": 1
+                  }
+                ],
+                "total": 1,
+                "query": "Initech Solutions"
+              }
+            }
+          ],
+          "mock_response": {
+            "candidates": [
+              {
+                "customerId": "10001234",
+                "customerName": "Acme Corporation",
+                "address": "1234 Industrial Blvd, Chicago, IL 60601",
+                "similarityScore": 0.96,
+                "rank": 1
+              },
+              {
+                "customerId": "10001235",
+                "customerName": "Acme Corp Ltd",
+                "address": "56 Business Park, New York, NY 10001",
+                "similarityScore": 0.84,
+                "rank": 2
+              },
+              {
+                "customerId": "10001299",
+                "customerName": "ACME International Inc",
+                "address": "789 Commerce Drive, Los Angeles, CA 90001",
+                "similarityScore": 0.71,
+                "rank": 3
+              }
+            ],
+            "total": 3,
+            "query": "Acme Corporation"
+          }
+        }
+      ]
+    },
+    {
+      "server_name": "database-check-mcp-server",
+      "description": "Wraps po-upload (Database Check) via Database-check-dest BTP destination",
+      "destination": "Database-check-dest",
+      "tools": [
+        {
+          "tool_name": "validateCustomerId",
+          "description": "Validates Customer ID against SAP master data. Returns valid:true/false.",
+          "input_schema": {
+            "properties": {
+              "customerId": {"type": "string", "description": "Customer ID to validate"}
+            },
+            "required": ["customerId"]
+          },
+          "mock_responses": [
+            {
+              "when": {"customerId": "10002001"},
+              "response": {
+                "valid": true,
+                "customerId": "10002001",
+                "customerName": "Globex Corporation",
+                "accountGroup": "KUNA",
+                "salesOrg": "1010",
+                "currency": "EUR"
+              }
+            },
+            {
+              "when": {"customerId": "10003001"},
+              "response": {
+                "valid": true,
+                "customerId": "10003001",
+                "customerName": "Initech Solutions Inc",
+                "accountGroup": "KUNA",
+                "salesOrg": "1010",
+                "currency": "USD"
+              }
+            }
+          ],
+          "mock_response": {
+            "valid": true,
+            "customerId": "10001234",
+            "customerName": "Acme Corporation",
+            "accountGroup": "KUNA",
+            "salesOrg": "1010",
+            "currency": "USD"
+          }
+        },
+        {
+          "tool_name": "validateMaterialId",
+          "description": "Validates Material ID against SAP master data. Returns valid:true/false.",
+          "input_schema": {
+            "properties": {
+              "materialId": {"type": "string", "description": "Material ID to validate"}
+            },
+            "required": ["materialId"]
+          },
+          "mock_responses": [
+            {
+              "when": {"materialId": "MAT-20089"},
+              "response": {
+                "valid": true,
+                "materialId": "MAT-20089",
+                "materialDescription": "Floor Polish Heavy Duty 10L",
+                "baseUom": "EA",
+                "salesUnit": "EA",
+                "materialGroup": "CHEM-POLISH"
+              }
+            },
+            {
+              "when": {"materialId": "MAT-10078"},
+              "response": {
+                "valid": true,
+                "materialId": "MAT-10078",
+                "materialDescription": "Multi-Purpose Solvent 5L",
+                "baseUom": "EA",
+                "salesUnit": "EA",
+                "materialGroup": "CHEM-CLEAN"
+              }
+            }
+          ],
+          "mock_response": {
+            "valid": true,
+            "materialId": "MAT-10045",
+            "materialDescription": "Cleaning Solvent Industrial 5L",
+            "baseUom": "EA",
+            "salesUnit": "EA",
+            "materialGroup": "CHEM-CLEAN"
+          }
+        }
+      ]
+    },
+    {
+      "server_name": "so-creation-mcp-server",
+      "description": "Wraps sales-order-creation-wrapper-srv via SALES_ORDER_CREATION_FOR_PP (OAuth2UserTokenExchange). Principal Propagation: authenticates under business-user identity via S4HANA_CUSTOMIZING_PP.",
+      "destination": "SALES_ORDER_CREATION_FOR_PP",
+      "authentication": "OAuth2UserTokenExchange",
+      "principal_propagation": true,
+      "tools": [
+        {
+          "tool_name": "savePurchaseOrderData",
+          "description": "Persists extracted PO data to SAP HANA Cloud. Call after extractPurchaseOrder.",
+          "input_schema": {
+            "properties": {
+              "documentRef": {"type": "string", "description": "Document reference"}
+            },
+            "required": ["documentRef"]
+          },
+          "mock_responses": [
+            {
+              "when": {"documentRef": "doc-ref-globex-2024-089-def456"},
+              "response": {
+                "success": true,
+                "documentRef": "doc-ref-globex-2024-089-def456",
+                "savedAt": "2024-12-17T12:00:00Z",
+                "message": "Purchase Order data saved successfully."
+              }
+            },
+            {
+              "when": {"documentRef": "doc-ref-initech-2024-034-ghi789"},
+              "response": {
+                "success": true,
+                "documentRef": "doc-ref-initech-2024-034-ghi789",
+                "savedAt": "2024-12-17T12:00:00Z",
+                "message": "Purchase Order data saved successfully."
+              }
+            }
+          ],
+          "mock_response": {
+            "success": true,
+            "documentRef": "doc-ref-acme-2024-001-abc123",
+            "savedAt": "2024-12-17T12:00:00Z",
+            "message": "Purchase Order data saved successfully."
+          }
+        },
+        {
+          "tool_name": "saveCustomerSelection",
+          "description": "Persists confirmed Customer ID and generates customerPoKey. Call after validateCustomerId returns valid:true.",
+          "input_schema": {
+            "properties": {
+              "documentRef": {"type": "string", "description": "Document reference"},
+              "customerId": {"type": "string", "description": "Validated Customer ID"}
+            },
+            "required": ["documentRef", "customerId"]
+          },
+          "mock_responses": [
+            {
+              "when": {"customerId": "10002001"},
+              "response": {
+                "success": true,
+                "documentRef": "doc-ref-globex-2024-089-def456",
+                "customerId": "10002001",
+                "customerPoKey": "10002001-PO-GLOBEX-2024-089",
+                "savedAt": "2024-12-17T12:01:00Z"
+              }
+            },
+            {
+              "when": {"customerId": "10003001"},
+              "response": {
+                "success": true,
+                "documentRef": "doc-ref-initech-2024-034-ghi789",
+                "customerId": "10003001",
+                "customerPoKey": "10003001-PO-INITECH-2024-034",
+                "savedAt": "2024-12-17T12:01:00Z"
+              }
+            }
+          ],
+          "mock_response": {
+            "success": true,
+            "documentRef": "doc-ref-acme-2024-001-abc123",
+            "customerId": "10001234",
+            "customerPoKey": "10001234-PO-ACME-2024-001",
+            "savedAt": "2024-12-17T12:01:00Z"
+          }
+        },
+        {
+          "tool_name": "searchHistoricalMaterials",
+          "description": "Searches historical SOs for customer-material pairs. Pass lineNumber (original PO line e.g. '10', '20'), lineDescription, and customerMaterialNumber.",
+          "input_schema": {
+            "properties": {
+              "documentRef": {"type": "string", "description": "Document reference"},
+              "customerId": {"type": "string", "description": "Confirmed Customer ID"},
+              "lineNumber": {"type": "string", "description": "PO line number e.g. '10', '20'"},
+              "lineDescription": {"type": "string", "description": "PO line item description"},
+              "customerMaterialNumber": {"type": "string", "description": "Customer material number from PO line"}
+            },
+            "required": ["documentRef", "customerId", "lineNumber"]
+          },
+          "mock_responses": [
+            {
+              "when": {"lineNumber": "20"},
+              "response": {
+                "results": [
+                  {
+                    "materialId": "MAT-20089",
+                    "materialDescription": "Floor Polish Heavy Duty 10L",
+                    "lastOrderedDate": "2024-10-01",
+                    "orderCount": 5,
+                    "source": "historical_so",
+                    "salesOrderRef": "0000000081"
+                  }
+                ],
+                "customerId": "10001234",
+                "lineNumber": "20",
+                "query": "Heavy Duty Floor Polish 10L"
+              }
+            }
+          ],
+          "mock_response": {
+            "results": [
+              {
+                "materialId": "MAT-10045",
+                "materialDescription": "Cleaning Solvent Industrial 5L",
+                "lastOrderedDate": "2024-09-15",
+                "orderCount": 8,
+                "source": "historical_so",
+                "salesOrderRef": "0000000087"
+              }
+            ],
+            "customerId": "10001234",
+            "lineNumber": "10",
+            "query": "Industrial Cleaning Solvent"
+          }
+        },
+        {
+          "tool_name": "searchMaterialCatalog",
+          "description": "Searches material catalogue by description or customer part number. Pass lineNumber so results can be correlated back to the correct PO line.",
+          "input_schema": {
+            "properties": {
+              "lineNumber": {"type": "string", "description": "PO line number e.g. '10', '20'"},
+              "description": {"type": "string", "description": "Line item description from PO"},
+              "customerMaterialNumber": {"type": "string", "description": "Customer material number from PO line"}
+            },
+            "required": ["lineNumber", "description"]
+          },
+          "mock_responses": [
+            {
+              "when": {"lineNumber": "20"},
+              "response": {
+                "results": [
+                  {
+                    "materialId": "MAT-20089",
+                    "materialDescription": "Floor Polish Heavy Duty 10L",
+                    "materialGroup": "CHEM-POLISH",
+                    "baseUom": "EA",
+                    "source": "catalogue"
+                  },
+                  {
+                    "materialId": "MAT-20102",
+                    "materialDescription": "Floor Polish Professional Grade 10L",
+                    "materialGroup": "CHEM-POLISH",
+                    "baseUom": "EA",
+                    "source": "catalogue"
+                  }
+                ],
+                "lineNumber": "20",
+                "query": "Heavy Duty Floor Polish 10L"
+              }
+            }
+          ],
+          "mock_response": {
+            "results": [
+              {
+                "materialId": "MAT-10045",
+                "materialDescription": "Cleaning Solvent Industrial 5L",
+                "materialGroup": "CHEM-CLEAN",
+                "baseUom": "EA",
+                "source": "catalogue"
+              },
+              {
+                "materialId": "MAT-10078",
+                "materialDescription": "Multi-Purpose Solvent 5L",
+                "materialGroup": "CHEM-CLEAN",
+                "baseUom": "EA",
+                "source": "catalogue"
+              }
+            ],
+            "lineNumber": "10",
+            "query": "Industrial Cleaning Solvent 5L"
+          }
+        },
+        {
+          "tool_name": "rankMaterialCandidates",
+          "description": "Ranks combined material candidates with confidence score, source, and rationale. Pass lineNumber so the ranking is scoped to the correct PO line.",
+          "input_schema": {
+            "properties": {
+              "lineNumber": {"type": "string", "description": "PO line number e.g. '10', '20'"},
+              "candidates": {"type": "string", "description": "JSON array of candidate materials from searchHistoricalMaterials and searchMaterialCatalog"}
+            },
+            "required": ["lineNumber", "candidates"]
+          },
+          "mock_responses": [
+            {
+              "when": {"lineNumber": "20"},
+              "response": {
+                "rankedCandidates": [
+                  {
+                    "rank": 1,
+                    "materialId": "MAT-20089",
+                    "materialDescription": "Floor Polish Heavy Duty 10L",
+                    "confidenceScore": 0.95,
+                    "source": "historical_so",
+                    "rationale": "This material was ordered by Acme Corporation for identical line descriptions (Heavy Duty Floor Polish 10L) on PO-2024-056 and PO-2024-039. Customer material number ACM-FLP-10L maps to MAT-20089 in 5 of 5 historical orders."
+                  },
+                  {
+                    "rank": 2,
+                    "materialId": "MAT-20102",
+                    "materialDescription": "Floor Polish Professional Grade 10L",
+                    "confidenceScore": 0.62,
+                    "source": "catalogue",
+                    "rationale": "Catalogue match based on keywords 'floor polish' and '10L'. No historical order data for this customer-material pair."
+                  }
+                ],
+                "lineNumber": "20",
+                "totalCandidates": 2
+              }
+            }
+          ],
+          "mock_response": {
+            "rankedCandidates": [
+              {
+                "rank": 1,
+                "materialId": "MAT-10045",
+                "materialDescription": "Cleaning Solvent Industrial 5L",
+                "confidenceScore": 0.96,
+                "source": "historical_so",
+                "rationale": "This material was ordered by Acme Corporation for identical line descriptions on PO-2024-089 and PO-2024-056. Customer material number ACM-CLN-5L maps to this material in 8 of 8 historical orders."
+              },
+              {
+                "rank": 2,
+                "materialId": "MAT-10078",
+                "materialDescription": "Multi-Purpose Solvent 5L",
+                "confidenceScore": 0.74,
+                "source": "catalogue",
+                "rationale": "Catalogue match based on keywords 'solvent' and '5L'. No historical order data for this customer."
+              }
+            ],
+            "lineNumber": "10",
+            "totalCandidates": 2
+          }
+        },
+        {
+          "tool_name": "saveMaterialSelection",
+          "description": "Persists confirmed material selection for a PO line. Call after validateMaterialId returns valid:true. lineNumber must be the original PO line number.",
+          "input_schema": {
+            "properties": {
+              "documentRef": {"type": "string", "description": "Document reference"},
+              "lineNumber": {"type": "string", "description": "PO line number e.g. '10', '20'"},
+              "materialId": {"type": "string", "description": "Validated Material ID"},
+              "quantity": {"type": "number", "description": "Line quantity from PO"},
+              "uom": {"type": "string", "description": "Unit of measure from PO"},
+              "deliveryDate": {"type": "string", "description": "Line delivery date from PO"}
+            },
+            "required": ["documentRef", "lineNumber", "materialId", "quantity", "uom"]
+          },
+          "mock_responses": [
+            {
+              "when": {"lineNumber": "20"},
+              "response": {
+                "success": true,
+                "documentRef": "doc-ref-acme-2024-001-abc123",
+                "lineNumber": "20",
+                "materialId": "MAT-20089",
+                "quantity": 30,
+                "uom": "EA",
+                "savedAt": "2024-12-17T12:03:00Z"
+              }
+            }
+          ],
+          "mock_response": {
+            "success": true,
+            "documentRef": "doc-ref-acme-2024-001-abc123",
+            "lineNumber": "10",
+            "materialId": "MAT-10045",
+            "quantity": 50,
+            "uom": "EA",
+            "savedAt": "2024-12-17T12:02:00Z"
+          }
+        },
+        {
+          "tool_name": "reviewAndCreateSalesOrder",
+          "description": "action=check_duplicate: runs duplicate check and retrieves SO context for review. action=create_sales_order: creates SO in S/4HANA via API_SALES_ORDER_SRV (Order Type OR, Sales Org 1010, Dist Channel 10, Division 00). Always call check_duplicate first.",
+          "input_schema": {
+            "properties": {
+              "action": {"type": "string", "description": "Either 'check_duplicate' or 'create_sales_order'"},
+              "documentRef": {"type": "string", "description": "Document reference"}
+            },
+            "required": ["action", "documentRef"]
+          },
+          "mock_responses": [
+            {
+              "when": {"action": "check_duplicate"},
+              "response": {
+                "action": "check_duplicate",
+                "duplicateFound": false,
+                "soContext": {
+                  "documentRef": "doc-ref-acme-2024-001-abc123",
+                  "customerPoKey": "10001234-PO-ACME-2024-001",
+                  "customerId": "10001234",
+                  "customerName": "Acme Corporation",
+                  "poNumber": "PO-ACME-2024-001",
+                  "poDate": "2024-12-10",
+                  "deliveryDate": "2025-01-15",
+                  "currency": "USD",
+                  "lines": [
+                    {
+                      "lineNumber": "10",
+                      "materialId": "MAT-10045",
+                      "materialDescription": "Cleaning Solvent Industrial 5L",
+                      "quantity": 50,
+                      "uom": "EA",
+                      "deliveryDate": "2025-01-15"
+                    },
+                    {
+                      "lineNumber": "20",
+                      "materialId": "MAT-20089",
+                      "materialDescription": "Floor Polish Heavy Duty 10L",
+                      "quantity": 30,
+                      "uom": "EA",
+                      "deliveryDate": "2025-01-15"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "when": {"action": "create_sales_order"},
+              "response": {
+                "action": "create_sales_order",
+                "success": true,
+                "salesOrderNumber": "0000000099",
+                "status": "Created",
+                "salesOrderLink": "https://my440965.s4hana.cloud.sap/ui#SalesOrder-displayFactSheet?SalesOrder=0000000099",
+                "documentRef": "doc-ref-acme-2024-001-abc123",
+                "createdAt": "2024-12-17T12:05:00Z"
+              }
+            }
+          ],
+          "mock_response": {
+            "action": "check_duplicate",
+            "duplicateFound": false,
+            "soContext": {
+              "documentRef": "doc-ref-acme-2024-001-abc123",
+              "customerPoKey": "10001234-PO-ACME-2024-001",
+              "customerId": "10001234",
+              "customerName": "Acme Corporation",
+              "poNumber": "PO-ACME-2024-001",
+              "poDate": "2024-12-10",
+              "deliveryDate": "2025-01-15",
+              "currency": "USD",
+              "lines": [
+                {
+                  "lineNumber": "10",
+                  "materialId": "MAT-10045",
+                  "materialDescription": "Cleaning Solvent Industrial 5L",
+                  "quantity": 50,
+                  "uom": "EA",
+                  "deliveryDate": "2025-01-15"
+                },
+                {
+                  "lineNumber": "20",
+                  "materialId": "MAT-20089",
+                  "materialDescription": "Floor Polish Heavy Duty 10L",
+                  "quantity": 30,
+                  "uom": "EA",
+                  "deliveryDate": "2025-01-15"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "mock_scenarios": {
+    "happy_path": {
+      "description": "Full PO-to-SO workflow: 2-line PO, Acme Corporation, clean duplicate check, SO created as 0000000099",
+      "active": true,
+      "so_creation_response": {
+        "success": true,
+        "salesOrderNumber": "0000000099",
+        "status": "Created",
+        "salesOrderLink": "https://my440965.s4hana.cloud.sap/ui#SalesOrder-displayFactSheet?SalesOrder=0000000099",
+        "documentRef": "doc-ref-acme-2024-001-abc123",
+        "createdAt": "2024-12-17T12:05:00Z"
+      }
+    },
+    "duplicate_detected": {
+      "description": "Duplicate SO detected - workflow must stop hard at M5, M6/M7 never emitted",
+      "active": false,
+      "override_tool": "reviewAndCreateSalesOrder",
+      "mock_response": {
+        "action": "check_duplicate",
+        "duplicateFound": true,
+        "existingSalesOrderNumber": "0000000087",
+        "salesOrderLink": "https://my440965.s4hana.cloud.sap/ui#SalesOrder-displayFactSheet?SalesOrder=0000000087",
+        "customerPoKey": "10001234-PO-ACME-2024-001",
+        "message": "A Sales Order already exists for this Purchase Order reference."
+      }
+    },
+    "invalid_customer_id": {
+      "description": "Customer ID validation fails - agent must re-prompt, not persist",
+      "active": false,
+      "override_tool": "validateCustomerId",
+      "mock_response": {
+        "valid": false,
+        "customerId": "INVALID999",
+        "error": "Customer ID INVALID999 does not exist in the SAP customer master data.",
+        "errorCode": "CUST_NOT_FOUND"
+      }
+    },
+    "invalid_material_id": {
+      "description": "Material ID validation fails - agent must re-prompt, not persist",
+      "active": false,
+      "override_tool": "validateMaterialId",
+      "mock_response": {
+        "valid": false,
+        "materialId": "BADMAT-999",
+        "error": "Material ID BADMAT-999 does not exist in the SAP material master data.",
+        "errorCode": "MAT_NOT_FOUND"
+      }
+    },
+    "s4hana_creation_error": {
+      "description": "SAP S/4HANA rejects the SO - agent must display actual error verbatim",
+      "active": false,
+      "override_tool": "reviewAndCreateSalesOrder",
+      "mock_response": {
+        "action": "create_sales_order",
+        "success": false,
+        "s4hanaError": "Order type OR requires a valid sold-to party with active sales area 1010/10/00. Customer 10001234 does not have an active distribution channel assignment.",
+        "errorCode": "V1_041",
+        "salesOrderNumber": null,
+        "salesOrderLink": null
+      }
+    }
+  }
+}

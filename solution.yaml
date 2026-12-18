@@ -1,0 +1,22 @@
+apiVersion: solution.sap/v1
+kind: Solution
+
+metadata:
+  name: po-conversion-agent-b5a21
+  version: "1.0.0"
+  description: >
+    Purchase Order Conversion Agent — a standalone Pro-Code Python A2A agent that
+    automates the conversion of customer Purchase Orders into Sales Orders in
+    SAP S/4HANA Cloud Public Edition through a guided nine-step conversational
+    workflow. Reuses existing CAP services in the SAP BTP NDBS CPG DEV subaccount.
+
+assets:
+  - ref: ./assets/po-conversion-agent/asset.yaml
+  # MCP server assets are added below once CAP service API specs are retrieved
+  # and mcp-translation-file skill generates translation files (Blockers B1+B2).
+  # Placeholder entries — replace ordId values with generated asset.yaml values:
+  # - ref: ./assets/file-upload-mcp-server/asset.yaml
+  # - ref: ./assets/document-ai-mcp-server/asset.yaml
+  # - ref: ./assets/database-check-mcp-server/asset.yaml
+  # - ref: ./assets/cpg-search-mcp-server/asset.yaml
+  # - ref: ./assets/so-creation-mcp-server/asset.yaml

@@ -1,0 +1,53 @@
+apiVersion: asset.sap/v1
+kind: Asset
+type: agent
+
+metadata:
+  name: po-conversion-agent
+  description: >
+    Standalone Pro-Code Python A2A agent that automates the conversion of customer
+    Purchase Orders into Sales Orders in SAP S/4HANA Cloud Public Edition. Implements
+    a guided nine-step conversational workflow including Document AI extraction,
+    vector-based customer and material matching, duplicate SO detection and hard
+    blocking, explicit user approval gate, and Sales Order creation via the existing
+    CAP wrapper services. Preserves Principal Propagation for user-identity-scoped
+    Sales Order creation.
+  version: "1.0.0"
+
+provides:
+  apis:
+    - name: po-conversion-agent
+      kind: a2a
+      ordId: customer.build:apiResource:po-conversion-agent-b5a21.po-conversion-agent:v1
+      description: >
+        A2A endpoint for the Purchase Order Conversion Agent. Exposes the agent
+        for discovery and invocation via the Joule 2.0 platform.
+
+container:
+  buildPath: .
+  port: 5000
+
+probes:
+  startup:
+    path: /.well-known/agent.json
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 18
+  liveness:
+    path: /.well-known/agent.json
+    initialDelaySeconds: 15
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+  readiness:
+    path: /.well-known/agent.json
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 3
+
+# MCP server dependencies populated after mcp-translation-file skill runs.
+# Blockers B1 (MCP mechanism confirmed) + B2 (CAP API specs retrieved) required.
+# PRINCIPAL PROPAGATION: so-creation-mcp-server uses SALES_ORDER_CREATION_FOR_PP
+# with OAuth2UserTokenExchange. Never use technical-user fallback for SO creation.
+requires: []
